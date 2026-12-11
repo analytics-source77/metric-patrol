@@ -1,0 +1,56 @@
+# Example template — replace with production ClickHouse schema
+mart_name: mart_ad_spend_daily
+database: marts
+table: marts.mart_ad_spend_daily
+domain: PulseTrack Wearables — Paid Acquisition
+owner: growth-data-engineering
+freshness_sla_hours: 24
+freshness_timestamp_column: _synced_at
+grain:
+  - report_date
+  - ad_platform
+  - campaign_id
+  - country_code
+primary_key:
+  - report_date
+  - ad_platform
+  - campaign_id
+  - country_code
+description: >
+  Daily paid media performance mart aggregating Google Ads, Meta Ads, and TikTok Ads
+  spend, clicks, impressions, and 7d-click attributed new customer orders for PulseTrack
+  Wearables hardware and subscription funnels.
+columns:
+  - name: report_date
+    type: Date
+    description: UTC reporting date for paid media spend and attributed conversions.
+  - name: ad_platform
+    type: LowCardinality(String)
+    description: Normalized acquisition channel (google_ads, meta_ads, tiktok_ads, affiliate).
+  - name: campaign_id
+    type: String
+    description: Platform-native campaign identifier.
+  - name: campaign_objective
+    type: LowCardinality(String)
+    description: Funnel intent classification (prospecting, retargeting, brand_search).
+  - name: country_code
+    type: LowCardinality(String)
+    description: ISO-3166 alpha-2 market code (US, UK, DE, CA, AU).
+  - name: spend_usd
+    type: Float64
+    description: Net ad spend normalized to USD at daily ECB/FX close rate.
+  - name: impressions
+    type: UInt64
+    description: Total served ad impressions after platform invalid-traffic filtering.
+  - name: clicks
+    type: UInt64
+    description: Outbound ad clicks to PulseTrack landing pages.
+  - name: attributed_new_customers
+    type: UInt32
+    description: First-time buyers attributed within the 7-day click window.
+  - name: attributed_net_revenue_usd
+    type: Float64
+    description: Net hardware + initial subscription revenue (ex-tax, ex-shipping, net of immediate refunds).
+  - name: _synced_at
+    type: DateTime64(3, 'UTC')
+    description: Pipeline load watermark used by the Pre-Flight Data Freshness Gate.

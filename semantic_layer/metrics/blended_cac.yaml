@@ -1,0 +1,19 @@
+# Example template — replace with production ClickHouse schema
+metric_name: blended_cac
+display_name: Blended Customer Acquisition Cost (CAC)
+owner: growth-analytics
+unit: USD
+direction: lower_is_better
+formula: "total_paid_ad_spend_usd / total_new_customers"
+sql_path: semantic_layer/metrics/sql/blended_cac.sql
+depends_on:
+  - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+  - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+guardrails:
+  - "Denominator MUST be total new customers across paid + organic channels from mart_orders_cohorts, never raw ad-platform reported conversions."
+  - "Zero-division MUST return 0 via ClickHouse if(denom = 0, 0, num / denom) — never NaN or Inf."
+  - "Always cross-check Promo_Events before flagging >15% day-over-day swings as anomalies."
+  - "Exclude days with fewer than 25 new customers from statistical z-score alerts to prevent small-sample noise."
+alert_thresholds:
+  warning_pct_above_baseline: 15.0
+  critical_pct_above_baseline: 25.0

@@ -1,0 +1,64 @@
+# Metric Patrol Agent Specification (v3.1)
+agent_id: valuation_researcher
+display_name: Valuation & Unit Economics Researcher
+version: "3.1"
+owner: finance-analytics
+description: >
+  Weekly deep-dive unit-economics researcher synthesizing Blended CAC, Blended ROAS,
+  12-month realized LTV/CAC cohorts, and verified A/B test P&L lift into an executive
+  weekly_digest draft in Metric Log with HITL-gated Google Sheets summary sync.
+
+model: gpt-6.2-sol
+reasoning_effort: high
+token_budget_per_run: 15000
+output_schema: WeeklyDigest
+
+schedule:
+  cron: "0 16 * * 5"
+  timezone: UTC
+  trigger_on_dwh_sync: false
+  manual_command: "/patrol run valuation_researcher"
+
+semantic_context:
+  prompt_template: semantic_layer/prompts/research_digest.j2
+  metrics:
+    - semantic_layer/metrics/blended_cac.yaml
+    - semantic_layer/metrics/blended_roas.yaml
+    - semantic_layer/metrics/ltv_cac_ratio.yaml
+  dwh_marts:
+    - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+    - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+  web_analytics:
+    - semantic_layer/web_analytics/events_catalog.yaml
+  gsheets_catalog: semantic_layer/gsheets/gsheets_catalog.yaml
+  gsheets_read_tabs:
+    - Monthly_Targets
+    - Promo_Events
+  read_metric_log: true
+  read_hypothesis_log: true
+  hypothesis_log_table: ops.hypothesis_log
+
+sandbox:
+  enabled: true
+  helpers:
+    - unit_econ.py
+    - anomaly.py
+    - ab_stats.py
+  timeout_seconds: 60
+
+outputs:
+  create_metric_log_draft: true
+  metric_log_entry_type: weekly_digest
+  slack_channel: "#growth-analytics"
+  ops_alert_channel: "#metric-patrol-ops"
+  save_slack_thread_ts: true
+  hitl_actions:
+    - label: "[Verify & Sync to GSheets]"
+      action_id: verify_and_sync_digest
+      requires_rbac: true
+    - label: "[Dismiss]"
+      action_id: dismiss_digest
+      requires_rbac: true
+  on_verify_gsheets_sync: Anomaly_Tracker
+  gsheets_sync_hitl_gated: true
+  thread_qa_followup: phase_2_planned

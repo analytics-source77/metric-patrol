@@ -1,0 +1,19 @@
+# Example template — replace with production ClickHouse schema
+metric_name: ltv_cac_ratio
+display_name: 12-Month Realized LTV / Blended CAC Ratio
+owner: finance-analytics
+unit: ratio
+direction: higher_is_better
+formula: "weighted_realized_ltv_12m_usd / blended_cac_usd"
+sql_path: semantic_layer/metrics/sql/ltv_cac_ratio.sql
+depends_on:
+  - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+  - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+guardrails:
+  - "LTV MUST be gross-margin realized LTV (after hardware COGS, payment fees, and fulfillment), never gross revenue."
+  - "Cohorts younger than 90 days must be flagged as immature when cited in executive digests."
+  - "Zero-division MUST return 0 via ClickHouse if(denom = 0, 0, num / denom)."
+  - "Healthy PulseTrack Wearables operating floor is >= 3.0x; below 2.5x requires immediate executive review."
+alert_thresholds:
+  warning_ratio_below: 3.0
+  critical_ratio_below: 2.5

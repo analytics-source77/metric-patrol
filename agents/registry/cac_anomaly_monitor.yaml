@@ -1,0 +1,61 @@
+# Metric Patrol Agent Specification (v3.1)
+agent_id: cac_anomaly_monitor
+display_name: CAC Anomaly Monitor
+version: "3.1"
+owner: growth-analytics
+description: >
+  Monitors daily PulseTrack Wearables Blended CAC and paid acquisition efficiency
+  against Finance Monthly_Targets and Promo_Events, creating verified-memory drafts
+  and alerting #growth-analytics with HITL-gated sync to Anomaly_Tracker.
+
+model: gpt-6-luna
+reasoning_effort: low
+token_budget_per_run: 8000
+output_schema: AnomalyReport
+
+schedule:
+  cron: "0 9 * * *"
+  timezone: UTC
+  trigger_on_dwh_sync: true
+  manual_command: "/patrol run cac_anomaly_monitor"
+
+semantic_context:
+  prompt_template: semantic_layer/prompts/monitor_agent.j2
+  metrics:
+    - semantic_layer/metrics/blended_cac.yaml
+    - semantic_layer/metrics/blended_roas.yaml
+  dwh_marts:
+    - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+    - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+  web_analytics:
+    - semantic_layer/web_analytics/events_catalog.yaml
+  gsheets_catalog: semantic_layer/gsheets/gsheets_catalog.yaml
+  gsheets_read_tabs:
+    - Monthly_Targets
+    - Promo_Events
+  read_metric_log: true
+  read_hypothesis_log: true
+
+sandbox:
+  enabled: true
+  helpers:
+    - anomaly.py
+    - unit_econ.py
+  timeout_seconds: 30
+
+outputs:
+  create_metric_log_draft: true
+  metric_log_entry_type: anomaly_incident
+  slack_channel: "#growth-analytics"
+  ops_alert_channel: "#metric-patrol-ops"
+  save_slack_thread_ts: true
+  hitl_actions:
+    - label: "[Verify & Sync to GSheets]"
+      action_id: verify_and_sync_anomaly
+      requires_rbac: true
+    - label: "[Dismiss]"
+      action_id: dismiss_anomaly
+      requires_rbac: true
+  on_verify_gsheets_sync: Anomaly_Tracker
+  gsheets_sync_hitl_gated: true
+  thread_qa_followup: phase_2_planned

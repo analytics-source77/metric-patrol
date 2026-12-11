@@ -1,0 +1,213 @@
+# Example template — replace with production ClickHouse schema
+catalog_version: "3.1"
+domain: PulseTrack Wearables — Governed Google Sheets Registry
+formula_protection_policy:
+  enforce_writable_column_allowlist: true
+  never_overwrite_formula_cells: true
+  require_hitl_for_all_writes: true
+  rate_limit_backoff: exponential_jitter_on_429
+
+sheets:
+  Monthly_Targets:
+    spreadsheet_id_env: "${GSHEETS_FINANCE_TARGETS_ID}"
+    worksheet_name: Monthly_Targets
+    owner: Finance
+    access_mode: read_only
+    hitl_required: false
+    allowed_agents:
+      - cac_anomaly_monitor
+      - roas_growth_ideator
+      - valuation_researcher
+    description: >
+      Finance-owned monthly guardrails and operating targets for Blended CAC, Blended ROAS,
+      LTV/CAC ratio, and paid media budget caps across PulseTrack Wearables markets.
+    columns:
+      - name: target_month
+        type: date
+        description: First day of target month (YYYY-MM-01).
+      - name: country_code
+        type: string
+        description: Market slice (ALL, US, UK, DE, CA, AU).
+      - name: max_blended_cac_usd
+        type: float
+        description: Maximum acceptable Blended CAC before alerting.
+      - name: min_blended_roas
+        type: float
+        description: Minimum acceptable Blended ROAS target.
+      - name: min_ltv_cac_ratio
+        type: float
+        description: Minimum healthy 12-month LTV/CAC ratio.
+      - name: monthly_ad_budget_usd
+        type: float
+        description: Approved total paid acquisition budget for the month.
+
+  Approved_Hypotheses:
+    spreadsheet_id_env: "${GSHEETS_GROWTH_BACKLOG_ID}"
+    worksheet_name: Approved_Hypotheses
+    owner: Growth
+    access_mode: append_only
+    idempotency_key: hypothesis_idempotency_key
+    hitl_required: true
+    writable_columns:
+      - hypothesis_idempotency_key
+      - created_date
+      - agent_name
+      - target_metric
+      - title
+      - rationale
+      - expected_impact_pct
+      - ice_score
+      - approved_by
+      - slack_thread_ts
+    protected_formula_columns:
+      - realized_pnl_lift_formula
+      - priority_rank_formula
+    allowed_agents:
+      - roas_growth_ideator
+      - valuation_researcher
+    description: >
+      Growth experimentation backlog where human-approved AI hypotheses are appended
+      idempotently after an authorized approver clicks [Approve] in Slack.
+    columns:
+      - name: hypothesis_idempotency_key
+        type: string
+        description: Deterministic SHA-256 key preventing duplicate appends on retry.
+      - name: created_date
+        type: date
+        description: UTC date of approval.
+      - name: agent_name
+        type: string
+        description: Originating Metric Patrol agent identifier.
+      - name: target_metric
+        type: string
+        description: Primary metric targeted (blended_cac, blended_roas, ltv_cac_ratio).
+      - name: title
+        type: string
+        description: Short experiment title.
+      - name: rationale
+        type: string
+        description: Evidence-backed justification referencing ClickHouse marts and past tests.
+      - name: expected_impact_pct
+        type: float
+        description: Estimated relative lift percentage.
+      - name: ice_score
+        type: float
+        description: Impact-Confidence-Ease composite score (1.0 - 10.0).
+      - name: approved_by
+        type: string
+        description: Slack user ID of the RBAC-authorized approver.
+      - name: slack_thread_ts
+        type: string
+        description: Slack thread timestamp linking back to the approval discussion.
+      - name: realized_pnl_lift_formula
+        type: formula
+        description: Sheet-maintained formula column; strictly non-writable by agents.
+      - name: priority_rank_formula
+        type: formula
+        description: Sheet-maintained ranking formula; strictly non-writable by agents.
+
+  Promo_Events:
+    spreadsheet_id_env: "${GSHEETS_PROMO_CALENDAR_ID}"
+    worksheet_name: Promo_Events
+    owner: Brand & CRM
+    access_mode: read_only
+    hitl_required: false
+    allowed_agents:
+      - cac_anomaly_monitor
+      - roas_growth_ideator
+      - valuation_researcher
+    description: >
+      Brand & CRM promotional calendar (product drops, seasonal discounts, influencer launches)
+      read by monitoring agents to separate intentional promo spikes from true ad anomalies.
+    columns:
+      - name: promo_id
+        type: string
+        description: Unique campaign or promo event identifier.
+      - name: start_date
+        type: date
+        description: Promo start date (UTC).
+      - name: end_date
+        type: date
+        description: Promo end date (UTC).
+      - name: discount_pct
+        type: float
+        description: Headline storefront discount percentage.
+      - name: affected_channels
+        type: string
+        description: Comma-separated channels impacted (meta_ads, google_ads, email, all).
+      - name: notes
+        type: string
+        description: Context on offer mechanics and expected CAC/ROAS shift.
+
+  Anomaly_Tracker:
+    spreadsheet_id_env: "${GSHEETS_ANOMALY_TRACKER_ID}"
+    worksheet_name: Anomaly_Tracker
+    owner: Growth & Analytics Ops
+    access_mode: append_or_update_by_key
+    idempotency_key: incident_key
+    hitl_required: true
+    writable_columns:
+      - incident_key
+      - detected_date
+      - metric_name
+      - severity
+      - current_value
+      - baseline_value
+      - delta_pct
+      - root_cause_summary
+      - status
+      - analyst_comment
+      - verified_by
+      - slack_thread_ts
+    protected_formula_columns:
+      - variance_vs_target_formula
+      - sla_resolution_hours_formula
+    allowed_agents:
+      - cac_anomaly_monitor
+      - valuation_researcher
+    description: >
+      Operational incident register updated via safe key-based upsert after HITL verification
+      in Slack. Only allowlisted columns may be modified; formula columns are strictly protected.
+    columns:
+      - name: incident_key
+        type: string
+        description: Deterministic idempotency key (agent + metric + report_date + slice).
+      - name: detected_date
+        type: date
+        description: UTC date of incident detection.
+      - name: metric_name
+        type: string
+        description: Canonical metric name (blended_cac, blended_roas, ltv_cac_ratio).
+      - name: severity
+        type: string
+        description: Incident severity (info, warning, critical).
+      - name: current_value
+        type: float
+        description: Observed metric value from ClickHouse snapshot.
+      - name: baseline_value
+        type: float
+        description: Rolling 28-day baseline or Monthly_Targets threshold.
+      - name: delta_pct
+        type: float
+        description: Percentage deviation versus baseline.
+      - name: root_cause_summary
+        type: string
+        description: Concise analyst-verified explanation.
+      - name: status
+        type: string
+        description: Workflow status (verified, monitoring, resolved, dismissed).
+      - name: analyst_comment
+        type: string
+        description: Notes captured via HITL or /patrol note.
+      - name: verified_by
+        type: string
+        description: Slack user ID of the verifying approver.
+      - name: slack_thread_ts
+        type: string
+        description: Slack thread timestamp for audit traceability and Phase 2 thread Q&A.
+      - name: variance_vs_target_formula
+        type: formula
+        description: Sheet-owned formula comparing current_value to Monthly_Targets; read-only.
+      - name: sla_resolution_hours_formula
+        type: formula
+        description: Sheet-owned SLA duration formula; read-only.

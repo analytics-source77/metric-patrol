@@ -1,0 +1,44 @@
+# Example template — replace with production ClickHouse schema
+catalog_name: pulsetrack_web_events
+domain: PulseTrack Wearables — Web & Checkout Analytics
+owner: product-analytics
+attribution_model:
+  primary_window: 7d_click
+  view_through_included: false
+  session_timeout_minutes: 30
+  utm_priority:
+    - utm_source
+    - utm_medium
+    - utm_campaign
+    - gclid_or_fbclid
+bot_filters:
+  exclude_known_crawlers: true
+  exclude_headless_user_agents: true
+  exclude_datacenter_asns: true
+  exclude_internal_qa_ips: true
+  min_human_dwell_ms: 400
+events:
+  - name: landing_page_view
+    funnel_stage: 1_awareness
+    description: First human page view on a PulseTrack Wearables storefront or campaign landing page.
+    required_properties: [session_id, landing_url, utm_source, device_type, country_code]
+  - name: product_viewed
+    funnel_stage: 2_consideration
+    description: User opens a PulseTrack Band Core or Band Pro product detail page.
+    required_properties: [session_id, sku_tier, price_usd]
+  - name: membership_plan_selected
+    funnel_stage: 3_intent
+    description: User selects monthly or annual PulseTrack+ telemetry subscription tier on PDP.
+    required_properties: [session_id, sku_tier, billing_interval]
+  - name: add_to_cart
+    funnel_stage: 4_cart
+    description: User adds hardware band and optional PulseTrack+ bundle to cart.
+    required_properties: [session_id, cart_value_usd, sku_tier]
+  - name: checkout_started
+    funnel_stage: 5_checkout
+    description: User enters shipping/payment flow.
+    required_properties: [session_id, checkout_id, cart_value_usd]
+  - name: purchase_completed
+    funnel_stage: 6_conversion
+    description: Server-side confirmed order event reconciled with marts.mart_orders_cohorts.
+    required_properties: [order_id, customer_id, is_new_customer, net_revenue_usd, attribution_channel]
