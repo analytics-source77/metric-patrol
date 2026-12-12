@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 MAX_DIFF_CHARS = 40_000
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_PROMPT = """You are a Senior CTO and Principal Security Reviewer auditing a Pull Request for
 **Metric Patrol** — an Autonomous AI Analytics & DWH Agent Platform built on Python 3.11+,
@@ -95,7 +95,7 @@ def call_gemini_review(
         "contents": [{"role": "user", "parts": [{"text": user_message}]}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": 4096,
         },
     }
 
@@ -123,7 +123,11 @@ def call_gemini_review(
         raise RuntimeError(f"Gemini API returned no candidates: {json.dumps(body)[:400]}")
 
     parts = candidates[0].get("content", {}).get("parts", [])
-    text_chunks = [part.get("text", "") for part in parts if isinstance(part, dict)]
+    text_chunks = [
+        part.get("text", "")
+        for part in parts
+        if isinstance(part, dict) and not part.get("thought")
+    ]
     review = "\n".join(chunk for chunk in text_chunks if chunk).strip()
     if not review:
         raise RuntimeError("Gemini API returned an empty review body.")
