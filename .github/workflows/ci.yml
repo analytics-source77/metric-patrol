@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - "feat/**"
   pull_request:
     branches:
       - main
@@ -26,8 +25,16 @@ jobs:
         python-version: ["3.11", "3.12"]
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 / SHA-1 compatible)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" \
+            clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" \
+            fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
