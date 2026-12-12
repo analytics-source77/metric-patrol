@@ -1,6 +1,12 @@
 """Metric Patrol autonomous analytics agents, compiler, orchestrator, and sandbox."""
 
-from agents.compiler import CompiledPrompt, ContextCompiler, HypothesisLogEntry, MetricLogEntry
+from agents.compiler import (
+    CompiledPrompt,
+    ContextCompiler,
+    HypothesisLogEntry,
+    MetricLogEntry,
+    PromptBudgetExceededError,
+)
 from agents.schemas import (
     AnomalyReport,
     GSheetsPatchProposal,
@@ -18,5 +24,6 @@ __all__ = [
     "HypothesisLogEntry",
     "HypothesisOutcome",
     "MetricLogEntry",
+    "PromptBudgetExceededError",
     "WeeklyDigest",
 ]

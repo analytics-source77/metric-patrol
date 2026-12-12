@@ -15,28 +15,30 @@ logger = structlog.get_logger(__name__)
 P = ParamSpec("P")
 R = TypeVar("R")
 
-_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
+# Order matters: full Bearer credentials MUST be redacted before generic
+# key/value assignments so `Authorization: Bearer <token>` cannot leak `<token>`.
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # OpenAI API keys (sk-..., sk-proj-...)
-    re.compile(r"sk-(?:proj-)?[A-Za-z0-9_\-]{12,}"),
+    (re.compile(r"sk-(?:proj-)?[A-Za-z0-9_\-]{12,}"), "[REDACTED]"),
     # Slack Bot / App / User tokens (xoxb-, xapp-, xoxp-)
-    re.compile(r"x(?:ox[bpa]|app)-[A-Za-z0-9\-]{10,}"),
+    (re.compile(r"x(?:ox[bpa]|app)-[A-Za-z0-9\-]{10,}"), "[REDACTED]"),
+    # Bearer tokens (redacted in full before generic `Authorization:` matching)
+    (re.compile(r"(?i)Bearer\s+[A-Za-z0-9._\-]+"), "[REDACTED]"),
     # Generic key/token/password assignments in tracebacks or reprs
-    re.compile(
-        r"(?i)(password|passwd|secret|api_key|token|authorization)\s*([=:])\s*['\"]?([^\s'\",;}]+)"
+    (
+        re.compile(
+            r"(?i)(password|passwd|secret|api_key|token|authorization)\s*([=:])\s*['\"]?([^\s'\",;}]+)"
+        ),
+        r"\1\2[REDACTED]",
     ),
-    # Bearer tokens
-    re.compile(r"(?i)Bearer\s+[A-Za-z0-9._\-]+"),
 )
 
 
 def redact_secrets(text: str) -> str:
     """Scrub API keys, Slack tokens, Bearer headers, and password values from text."""
     redacted = text
-    for idx, pattern in enumerate(_SECRET_PATTERNS):
-        if idx == 2:
-            redacted = pattern.sub(r"\1\2[REDACTED]", redacted)
-        else:
-            redacted = pattern.sub("[REDACTED]", redacted)
+    for pattern, replacement in _SECRET_PATTERNS:
+        redacted = pattern.sub(replacement, redacted)
     return redacted
 
 

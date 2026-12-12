@@ -27,6 +27,10 @@ except ImportError:  # pragma: no cover - optional fallback
     tiktoken = None  # type: ignore[assignment]
 
 
+class PromptBudgetExceededError(ValueError):
+    """Raised when protected prompt context still exceeds `token_budget_per_run`."""
+
+
 @dataclass(frozen=True)
 class MetricLogEntry:
     """Single institutional memory record from `ops.metric_log_entries`."""
@@ -258,6 +262,12 @@ class ContextCompiler:
                 kept_unpinned, kept_hyps, compressed_metric_count, compressed_hyp_count
             )
             total_tokens = self.token_counter.count(rendered)
+
+        if total_tokens > token_budget:
+            raise PromptBudgetExceededError(
+                f"Compiled prompt for `{agent_id}` exceeds token_budget_per_run "
+                f"after compressing all eligible history ({total_tokens} > {token_budget} tokens)."
+            )
 
         # Split static prefix vs dynamic suffix for OpenAI Prompt Caching telemetry.
         marker = "### Verified & Pinned Metric Log"

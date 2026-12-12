@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agents.compiler import ContextCompiler, HypothesisLogEntry, MetricLogEntry
+import pytest
+
+from agents.compiler import (
+    ContextCompiler,
+    HypothesisLogEntry,
+    MetricLogEntry,
+    PromptBudgetExceededError,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,3 +115,16 @@ def test_compiler_compresses_old_metric_log_while_preserving_invariants() -> Non
 
     # 5. Unverified drafts are never leaked into agent memory.
     assert "UNVERIFIED_DRAFT_SHOULD_NOT_APPEAR_IN_MEMORY" not in compiled.full_prompt
+
+
+def test_compiler_raises_budget_error_when_protected_context_exceeds_budget() -> None:
+    compiler = ContextCompiler(repo_root=REPO_ROOT)
+    oversized_snapshot = " ".join(str(i) for i in range(9000))
+
+    with pytest.raises(PromptBudgetExceededError):
+        compiler.compile_prompt(
+            "agents/registry/cac_anomaly_monitor.yaml",
+            dwh_snapshot=oversized_snapshot,
+            metric_log_entries=[],
+            hypothesis_log_entries=[],
+        )
