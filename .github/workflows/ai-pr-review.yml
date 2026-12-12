@@ -27,8 +27,9 @@ jobs:
             clone --no-checkout "https://github.com/${GITHUB_REPOSITORY}.git" .
           git -c "http.https://github.com/.extraheader=$AUTH_HEADER" \
             fetch --no-tags origin \
-            "refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" \
-            "${GITHUB_REF}"
+            "refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" \
+            fetch --no-tags origin "${GITHUB_REF}"
           git checkout --detach FETCH_HEAD
 
       - name: Set up Python 3.11
