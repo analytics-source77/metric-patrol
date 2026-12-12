@@ -1,0 +1,56 @@
+# Example template — replace with production ClickHouse schema
+mart_name: mart_orders_cohorts
+database: marts
+table: marts.mart_orders_cohorts
+domain: PulseTrack Wearables — DTC Orders & Subscription Cohorts
+owner: analytics-engineering
+freshness_sla_hours: 24
+freshness_timestamp_column: _synced_at
+grain:
+  - order_date
+  - cohort_month
+  - acquisition_channel
+  - sku_tier
+primary_key:
+  - order_date
+  - cohort_month
+  - acquisition_channel
+  - sku_tier
+description: >
+  Unified DTC order and subscription retention cohort mart tracking new vs. returning
+  customers, hardware gross margin, recurring PulseTrack+ membership revenue, and
+  rolling 12-month realized LTV per acquisition cohort.
+columns:
+  - name: order_date
+    type: Date
+    description: UTC date of completed checkout or subscription renewal billing.
+  - name: cohort_month
+    type: Date
+    description: First day of the month in which the customer completed their first order.
+  - name: acquisition_channel
+    type: LowCardinality(String)
+    description: First-touch acquisition channel (google_ads, meta_ads, tiktok_ads, organic, referral).
+  - name: sku_tier
+    type: LowCardinality(String)
+    description: Hardware + membership bundle (band_core, band_pro_annual, band_pro_monthly).
+  - name: new_customers
+    type: UInt32
+    description: Count of distinct customers placing their first paid order on order_date.
+  - name: total_orders
+    type: UInt32
+    description: Total completed orders (hardware + subscription renewals).
+  - name: net_revenue_usd
+    type: Float64
+    description: Net realized revenue in USD after discounts, refunds, and chargebacks.
+  - name: gross_margin_usd
+    type: Float64
+    description: Net revenue minus hardware COGS, payment processing fees, and fulfillment costs.
+  - name: realized_ltv_12m_usd
+    type: Float64
+    description: Cumulative gross-margin contribution per acquired customer over 12 months.
+  - name: active_subscribers
+    type: UInt32
+    description: Active paying PulseTrack+ subscription members in this cohort slice.
+  - name: _synced_at
+    type: DateTime64(3, 'UTC')
+    description: Pipeline load watermark used by the Pre-Flight Data Freshness Gate.

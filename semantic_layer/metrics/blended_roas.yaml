@@ -1,0 +1,19 @@
+# Example template — replace with production ClickHouse schema
+metric_name: blended_roas
+display_name: Blended Return on Ad Spend (ROAS)
+owner: growth-analytics
+unit: ratio
+direction: higher_is_better
+formula: "total_net_revenue_usd / total_paid_ad_spend_usd"
+sql_path: semantic_layer/metrics/sql/blended_roas.sql
+depends_on:
+  - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+  - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+guardrails:
+  - "Numerator MUST use net_revenue_usd (ex-tax, ex-shipping, net of refunds) from mart_orders_cohorts."
+  - "Paid attribution slices MUST use 7d-click only and exclude 1d view-through platform conversions."
+  - "Zero-division MUST return 0 via ClickHouse if(denom = 0, 0, num / denom)."
+  - "Compare against Monthly_Targets.min_blended_roas before proposing channel budget reallocations."
+alert_thresholds:
+  warning_pct_below_baseline: -12.0
+  critical_pct_below_baseline: -20.0

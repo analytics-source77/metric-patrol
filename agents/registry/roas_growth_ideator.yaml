@@ -1,0 +1,63 @@
+# Metric Patrol Agent Specification (v3.1)
+agent_id: roas_growth_ideator
+display_name: ROAS Growth Ideator
+version: "3.1"
+owner: growth-analytics
+description: >
+  Weekly experiment ideation agent analyzing paid acquisition marts, checkout funnel
+  events, and historical ops.hypothesis_log outcomes so PulseTrack Wearables never
+  repeats failed tests. Appends approved ideas to Approved_Hypotheses via Slack HITL.
+
+model: gpt-6.2-sol
+reasoning_effort: medium
+token_budget_per_run: 12000
+output_schema: HypothesisCard
+
+schedule:
+  cron: "0 10 * * 1"
+  timezone: UTC
+  trigger_on_dwh_sync: false
+  manual_command: "/patrol run roas_growth_ideator"
+
+semantic_context:
+  prompt_template: semantic_layer/prompts/hypothesis_agent.j2
+  metrics:
+    - semantic_layer/metrics/blended_roas.yaml
+    - semantic_layer/metrics/blended_cac.yaml
+  dwh_marts:
+    - semantic_layer/dwh_marts/mart_ad_spend_daily.yaml
+    - semantic_layer/dwh_marts/mart_orders_cohorts.yaml
+  web_analytics:
+    - semantic_layer/web_analytics/events_catalog.yaml
+  gsheets_catalog: semantic_layer/gsheets/gsheets_catalog.yaml
+  gsheets_read_tabs:
+    - Monthly_Targets
+    - Promo_Events
+  read_metric_log: true
+  read_hypothesis_log: true
+  hypothesis_log_table: ops.hypothesis_log
+  exclude_repeated_failed_tests: true
+
+sandbox:
+  enabled: true
+  helpers:
+    - ab_stats.py
+    - unit_econ.py
+  timeout_seconds: 45
+
+outputs:
+  create_metric_log_draft: false
+  max_hypotheses_per_run: 3
+  slack_channel: "#growth-analytics"
+  ops_alert_channel: "#metric-patrol-ops"
+  save_slack_thread_ts: true
+  hitl_actions:
+    - label: "[Approve]"
+      action_id: approve_hypothesis
+      requires_rbac: true
+    - label: "[Dismiss]"
+      action_id: dismiss_hypothesis
+      requires_rbac: true
+  on_approve_gsheets_append: Approved_Hypotheses
+  gsheets_sync_hitl_gated: true
+  thread_qa_followup: phase_2_planned
